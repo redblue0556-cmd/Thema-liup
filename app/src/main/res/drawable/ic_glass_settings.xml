@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean minimalist white settings cog glyph -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF4F7FC"
+        android:strokeWidth="5"
+        android:pathData="M54,42 A12,12 0 1,1 53.99,42 Z" />
+    <path
+        android:fillColor="#FFF4F7FC"
+        android:pathData="M51,29 L57,29 L58,36 L50,36 Z M51,72 L57,72 L58,79 L50,79 Z M29,51 L36,50 L36,58 L29,57 Z M72,50 L79,51 L79,57 L72,58 Z M35.5,38.5 L39.8,34.2 L44.8,39.2 L40.5,43.5 Z M63.2,66.2 L67.5,61.9 L72.5,66.9 L68.2,71.2 Z M67.5,34.2 L71.8,38.5 L66.8,43.5 L62.5,39.2 Z M39.8,61.9 L44.1,66.2 L39.1,71.2 L34.8,66.9 Z" />
+</vector>

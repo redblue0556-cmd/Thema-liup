@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean minimalist white chat bubble glyph -->
+    <path
+        android:fillColor="#FFF4F7FC"
+        android:pathData="M35,35 L73,35 C75.76,35 78,37.24 78,40 L78,63 C78,65.76 75.76,68 73,68 L45,68 L33,76 L33,40 C33,37.24 32.24,35 35,35 Z" />
+    <path
+        android:fillColor="#FF141820"
+        android:pathData="M43,49 A2.5,2.5 0 1,1 43,54 A2.5,2.5 0 1,1 43,49 Z M54,49 A2.5,2.5 0 1,1 54,54 A2.5,2.5 0 1,1 54,49 Z M65,49 A2.5,2.5 0 1,1 65,54 A2.5,2.5 0 1,1 65,49 Z" />
+</vector>

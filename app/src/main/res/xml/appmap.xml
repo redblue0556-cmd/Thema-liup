@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appmap>
+    <!-- Smart Launcher & Legacy Theme Engine Icon Mappings -->
+    <item class="com.google.android.dialer.extensions.GoogleDialtactsActivity" name="ic_pack_phone" />
+    <item class="com.android.dialer.DialtactsActivity" name="ic_pack_phone" />
+    <item class="com.google.android.apps.messaging.ui.ConversationListActivity" name="ic_pack_messages" />
+    <item class="com.google.android.apps.chrome.Main" name="ic_pack_browser" />
+    <item class="com.android.camera.CameraLauncher" name="ic_pack_camera" />
+    <item class="com.android.settings.Settings" name="ic_pack_settings" />
+    <item class="com.android.deskclock.DeskClock" name="ic_pack_clock" />
+    <item class="com.android.calendar.AllInOneActivity" name="ic_pack_calendar" />
+    <item class="com.android.calculator2.Calculator" name="ic_pack_calculator" />
+    <item class="com.spotify.music.MainActivity" name="ic_pack_music" />
+    <item class="com.google.android.apps.photos.home.HomeActivity" name="ic_pack_gallery" />
+    <item class="com.google.android.gm.ConversationListActivityGmail" name="ic_pack_mail" />
+    <item class="com.google.android.apps.nbu.files.home.HomeActivity" name="ic_pack_files" />
+</appmap>

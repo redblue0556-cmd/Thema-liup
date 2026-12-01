@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+
+    <category title="Liquid Glass Essentials" />
+    <item drawable="ic_pack_phone" />
+    <item drawable="ic_pack_messages" />
+    <item drawable="ic_pack_browser" />
+    <item drawable="ic_pack_camera" />
+    <item drawable="ic_pack_settings" />
+    <item drawable="ic_pack_clock" />
+    <item drawable="ic_pack_calendar" />
+    <item drawable="ic_pack_calculator" />
+    <item drawable="ic_pack_music" />
+    <item drawable="ic_pack_gallery" />
+    <item drawable="ic_pack_mail" />
+    <item drawable="ic_pack_files" />
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/icon_back_liquid_glass" />
+    <item android:drawable="@drawable/ic_glass_gallery" />
+    <item android:drawable="@drawable/icon_upon_specular" />
+</layer-list>

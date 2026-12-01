@@ -1,0 +1,6 @@
+{
+  "name": "Liquid Glass",
+  "description": "Lightweight Android home launcher with AGSL liquid glass shaders, procedural anime backdrops, monochrome icons, and zero-idle-drain lifecycle optimization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

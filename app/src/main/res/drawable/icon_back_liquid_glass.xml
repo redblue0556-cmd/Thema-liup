@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle ambient outer shadow rim -->
+    <path
+        android:pathData="M28,10 L80,10 C90.49,10 99,18.51 99,29 L99,81 C99,91.49 90.49,100 80,100 L28,100 C17.51,100 9,91.49 9,81 L9,29 C9,18.51 17.51,10 28,10 Z"
+        android:fillColor="#44000000" />
+
+    <!-- Main 3D Dark Metallic Obsidian Glass Body -->
+    <path
+        android:pathData="M28,9 L80,9 C89.94,9 98,17.06 98,27 L98,79 C98,88.94 89.94,97 80,97 L28,97 C18.06,97 10,88.94 10,79 L10,27 C10,17.06 18.06,9 28,9 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="14"
+                android:startY="10"
+                android:endX="94"
+                android:endY="96">
+                <item android:color="#FF292E3A" android:offset="0.0" />
+                <item android:color="#FF181C24" android:offset="0.48" />
+                <item android:color="#FF0D1016" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft inner depth shadow vignette around bottom-right perimeter -->
+    <path
+        android:pathData="M28,11 L80,11 C88.84,11 96,18.16 96,27 L96,79 C96,87.84 88.84,95 80,95 L28,95 C19.16,95 12,87.84 12,79 L12,27 C12,18.16 19.16,11 28,11 Z"
+        android:strokeWidth="2.0"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="12"
+                android:startY="12"
+                android:endX="96"
+                android:endY="94">
+                <item android:color="#40FFFFFF" android:offset="0.0" />
+                <item android:color="#10FFFFFF" android:offset="0.35" />
+                <item android:color="#00000000" android:offset="0.65" />
+                <item android:color="#55000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

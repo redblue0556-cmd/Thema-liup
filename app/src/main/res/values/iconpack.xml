@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="icon_pack" translatable="false">
+        <item>ic_pack_phone</item>
+        <item>ic_pack_messages</item>
+        <item>ic_pack_browser</item>
+        <item>ic_pack_camera</item>
+        <item>ic_pack_settings</item>
+        <item>ic_pack_clock</item>
+        <item>ic_pack_calendar</item>
+        <item>ic_pack_calculator</item>
+        <item>ic_pack_music</item>
+        <item>ic_pack_gallery</item>
+        <item>ic_pack_mail</item>
+        <item>ic_pack_files</item>
+    </string-array>
+</resources>

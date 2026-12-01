@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Opaque squircle mask matching inner contour of icon_back_liquid_glass -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,11 L80,11 C88.84,11 96,18.16 96,27 L96,79 C96,87.84 88.84,95 80,95 L28,95 C19.16,95 12,87.84 12,79 L12,27 C12,18.16 19.16,11 28,11 Z" />
+</vector>
