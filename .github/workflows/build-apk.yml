@@ -14,53 +14,92 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Set up JDK 17 (Temurin)
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v5
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
 
-      - name: Setup Gradle & Cache
-        uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle 9.3.1 & Cache
+        uses: gradle/actions/setup-gradle@v6
         with:
+          gradle-version: '9.3.1'
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
-      - name: Generate temporary debug keystore if absent
+      - name: Prepare Signing Keystores
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ secrets.RELEASE_KEYSTORE_PATH }}
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkey -v -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -noprompt -v -keystore debug.keystore \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+          if [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            echo "STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+            if [ -n "$RELEASE_KEYSTORE_PATH" ]; then
+              echo "KEYSTORE_PATH=$RELEASE_KEYSTORE_PATH" >> "$GITHUB_ENV"
+            fi
+          else
+            if [ ! -f my-upload-key.jks ]; then
+              keytool -genkeypair -noprompt -v -keystore my-upload-key.jks \
+                -storepass android -alias upload -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Liquid Glass CI,O=Liquid Glass,C=US"
+            fi
+            echo "KEYSTORE_PATH=${{ github.workspace }}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
           fi
 
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew :app:testDebugUnitTest --no-daemon
+          else
+            gradle :app:testDebugUnitTest --no-daemon
+          fi
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
-
-      - name: Build Release APK (Unsigned or Signed via Secrets)
-        env:
-          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          KEYSTORE_PATH: ${{ secrets.RELEASE_KEYSTORE_PATH }}
         run: |
-          if [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+          if [ -x ./gradlew ]; then
+            ./gradlew :app:assembleDebug --no-daemon
+          else
+            gradle :app:assembleDebug --no-daemon
+          fi
+
+      - name: Build Release APK
+        run: |
+          if [ -x ./gradlew ]; then
             ./gradlew :app:assembleRelease --no-daemon
           else
-            ./gradlew :app:assembleRelease -x signReleaseWithKeystore --no-daemon || ./gradlew :app:assembleRelease --no-daemon
+            gradle :app:assembleRelease --no-daemon
           fi
 
       - name: Verify APK Size (< 20 MB)
         run: |
+          FOUND_APK=0
           for apk in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
             if [ -f "$apk" ]; then
+              FOUND_APK=1
               SIZE_BYTES=$(stat -c%s "$apk")
               SIZE_MB=$((SIZE_BYTES / 1048576))
               echo "$(basename "$apk") size: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
@@ -70,13 +109,17 @@ jobs:
               fi
             fi
           done
+          if [ "$FOUND_APK" -eq 0 ]; then
+            echo "Error: No APKs were generated!"
+            exit 1
+          fi
 
       - name: Upload Debug & Release APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: liquid-glass-launcher-apks
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14

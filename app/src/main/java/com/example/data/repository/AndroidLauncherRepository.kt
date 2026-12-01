@@ -174,8 +174,8 @@ class AndroidLauncherRepository(
                 val activityInfo = resolveInfo.activityInfo
                 val appInfoFlags = activityInfo.applicationInfo?.flags ?: 0
                 val isSystem = (appInfoFlags and ApplicationInfo.FLAG_SYSTEM) != 0
-                val label = resolveInfo.loadLabel(packageManager)?.toString()?.trim()
-                    ?.takeIf { it.isNotEmpty() }
+                val label = resolveInfo.loadLabel(packageManager).toString().trim()
+                    .takeIf { it.isNotEmpty() }
                     ?: activityInfo.packageName
                 AppInfo(
                     packageName = activityInfo.packageName,
