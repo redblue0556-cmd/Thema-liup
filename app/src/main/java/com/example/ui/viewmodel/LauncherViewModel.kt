@@ -7,19 +7,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.domain.model.AnimeBackdropScene
 import com.example.domain.model.AppInfo
-import com.example.domain.model.CitySearchResult
 import com.example.domain.model.IconStyleMode
 import com.example.domain.model.LauncherPreferences
 import com.example.domain.model.SystemTelemetry
-import com.example.domain.model.WeatherWidgetState
+import com.example.domain.model.WallpaperTarget
 import com.example.domain.repository.LauncherRepository
 import com.example.ui.components.DrawerFilterTab
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +28,7 @@ data class LauncherUiState(
     val allApps: List<AppInfo> = emptyList(),
     val filteredDrawerApps: List<AppInfo> = emptyList(),
     val pinnedDockApps: List<AppInfo> = emptyList(),
+    val placedHomeApps: List<AppInfo> = emptyList(),
     val preferences: LauncherPreferences = LauncherPreferences(),
     val searchQuery: String = "",
     val activeFilter: DrawerFilterTab = DrawerFilterTab.ALL,
@@ -37,15 +37,13 @@ data class LauncherUiState(
     val isStudioOpen: Boolean = false,
     val isIconPackStudioOpen: Boolean = false,
     val isRenderingActive: Boolean = true,
-    val weatherState: WeatherWidgetState = WeatherWidgetState.Loading,
     val telemetry: SystemTelemetry = SystemTelemetry(),
-    val citySearchResults: List<CitySearchResult> = emptyList(),
-    val isSearchingCity: Boolean = false
+    val themeStatusMessage: String? = null
 )
 
 class LauncherViewModel(
     private val repository: LauncherRepository,
-    computeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val searchQueryFlow = MutableStateFlow("")
@@ -55,13 +53,8 @@ class LauncherViewModel(
     private val isStudioOpenFlow = MutableStateFlow(false)
     private val isIconPackStudioOpenFlow = MutableStateFlow(false)
     private val isRenderingActiveFlow = MutableStateFlow(true)
-    private val weatherStateFlow = MutableStateFlow<WeatherWidgetState>(WeatherWidgetState.Loading)
     private val telemetryFlow = MutableStateFlow(repository.readSystemTelemetry())
-    private val cityResultsFlow = MutableStateFlow<List<CitySearchResult>>(emptyList())
-    private val isSearchingCityFlow = MutableStateFlow(false)
-
-    private var lastWeatherFetchMillis: Long = 0L
-    private var lastWeatherKey: String = ""
+    private val themeStatusMessageFlow = MutableStateFlow<String?>(null)
 
     private val filteredAppsFlow = combine(
         repository.installedApps,
@@ -92,7 +85,8 @@ class LauncherViewModel(
 
         val appLookup = apps.associateBy { it.componentKey }
         val dockApps = prefs.pinnedComponentKeys.mapNotNull { appLookup[it] }
-        Triple(apps, filtered, dockApps)
+        val placedApps = prefs.placedHomeKeys.mapNotNull { appLookup[it] }
+        ComputedAppsTuple(apps, filtered, dockApps, placedApps)
     }.flowOn(computeDispatcher)
 
     private val drawerInteractionFlow = combine(
@@ -107,26 +101,25 @@ class LauncherViewModel(
         state.copy(isIconPackStudioOpen = iconPackOpen)
     }
 
-    private val environmentFlow = combine(
+    private val runtimeMetaFlow = combine(
         isRenderingActiveFlow,
-        weatherStateFlow,
         telemetryFlow,
-        cityResultsFlow,
-        isSearchingCityFlow
-    ) { renderingActive, weather, telemetry, cityResults, searchingCity ->
-        EnvironmentState(renderingActive, weather, telemetry, cityResults, searchingCity)
+        themeStatusMessageFlow
+    ) { renderingActive, telemetry, statusMessage ->
+        Triple(renderingActive, telemetry, statusMessage)
     }
 
     val uiState: StateFlow<LauncherUiState> = combine(
         filteredAppsFlow,
         repository.preferences,
         drawerInteractionFlow,
-        environmentFlow
-    ) { (allApps, filteredDrawer, dockApps), prefs, drawerState, env ->
+        runtimeMetaFlow
+    ) { computed, prefs, drawerState, (renderingActive, telemetry, statusMessage) ->
         LauncherUiState(
-            allApps = allApps,
-            filteredDrawerApps = filteredDrawer,
-            pinnedDockApps = dockApps,
+            allApps = computed.allApps,
+            filteredDrawerApps = computed.filteredDrawer,
+            pinnedDockApps = computed.dockApps,
+            placedHomeApps = computed.placedApps,
             preferences = prefs,
             searchQuery = drawerState.query,
             activeFilter = drawerState.filter,
@@ -134,11 +127,9 @@ class LauncherViewModel(
             autoFocusSearch = drawerState.autoFocusSearch,
             isStudioOpen = drawerState.isStudioOpen,
             isIconPackStudioOpen = drawerState.isIconPackStudioOpen,
-            isRenderingActive = env.isRenderingActive,
-            weatherState = env.weatherState,
-            telemetry = env.telemetry,
-            citySearchResults = env.cityResults,
-            isSearchingCity = env.isSearchingCity
+            isRenderingActive = renderingActive,
+            telemetry = telemetry,
+            themeStatusMessage = statusMessage
         )
     }.stateIn(
         scope = viewModelScope,
@@ -146,16 +137,15 @@ class LauncherViewModel(
         initialValue = LauncherUiState()
     )
 
-    init {
-        refreshWeatherIfNeeded(force = true)
-    }
-
     fun onLifecycleStateChanged(isActive: Boolean) {
         isRenderingActiveFlow.value = isActive
         if (isActive) {
             telemetryFlow.value = repository.readSystemTelemetry()
-            refreshWeatherIfNeeded(force = false)
         }
+    }
+
+    fun refreshTelemetry() {
+        telemetryFlow.value = repository.readSystemTelemetry()
     }
 
     suspend fun loadAppIcon(componentKey: String): ImageBitmap? =
@@ -181,15 +171,17 @@ class LauncherViewModel(
     }
 
     fun openThemeStudio() {
+        themeStatusMessageFlow.value = null
+        isIconPackStudioOpenFlow.value = false
         isStudioOpenFlow.value = true
     }
 
     fun closeThemeStudio() {
         isStudioOpenFlow.value = false
-        cityResultsFlow.value = emptyList()
     }
 
     fun openIconPackStudio() {
+        themeStatusMessageFlow.value = null
         isStudioOpenFlow.value = false
         isIconPackStudioOpenFlow.value = true
     }
@@ -210,6 +202,34 @@ class LauncherViewModel(
         viewModelScope.launch {
             repository.togglePinApp(app.componentKey)
         }
+    }
+
+    fun togglePlaceHomeApp(app: AppInfo) {
+        viewModelScope.launch {
+            repository.togglePlaceHomeApp(app.componentKey)
+        }
+    }
+
+    fun toggleLayoutLocked(locked: Boolean) {
+        viewModelScope.launch {
+            repository.updateLayoutLocked(locked)
+        }
+    }
+
+    fun applyWallpaperOnly(target: WallpaperTarget) {
+        viewModelScope.launch {
+            val currentScene = uiState.value.preferences.backdropScene
+            val applied = repository.applyWallpaperOnly(currentScene, target)
+            themeStatusMessageFlow.value = if (applied) {
+                "Wallpaper ${currentScene.displayName} applied to ${target.displayName} — your placed app layout stays untouched."
+            } else {
+                "Could not set system wallpaper directly on this device."
+            }
+        }
+    }
+
+    fun clearThemeStatusMessage() {
+        themeStatusMessageFlow.value = null
     }
 
     fun openAppInfo(app: AppInfo) {
@@ -248,8 +268,8 @@ class LauncherViewModel(
         viewModelScope.launch { repository.updateUse24HourClock(enabled) }
     }
 
-    fun toggleWeatherWidget(enabled: Boolean) {
-        viewModelScope.launch { repository.updateShowWeatherWidget(enabled) }
+    fun toggleAmbientCard(enabled: Boolean) {
+        viewModelScope.launch { repository.updateShowAmbientCard(enabled) }
     }
 
     fun toggleTelemetryPill(enabled: Boolean) {
@@ -260,49 +280,12 @@ class LauncherViewModel(
         viewModelScope.launch { repository.updateAnimateShaders(enabled) }
     }
 
-    fun refreshWeather() {
-        refreshWeatherIfNeeded(force = true)
-    }
-
-    fun searchCities(query: String) {
-        viewModelScope.launch {
-            isSearchingCityFlow.value = true
-            cityResultsFlow.value = repository.searchCities(query)
-            isSearchingCityFlow.value = false
-        }
-    }
-
-    fun selectCity(city: CitySearchResult) {
-        viewModelScope.launch {
-            repository.updateWeatherLocation(city.name, city.latitude, city.longitude)
-            cityResultsFlow.value = emptyList()
-            refreshWeatherIfNeeded(force = true)
-        }
-    }
-
-    private fun refreshWeatherIfNeeded(force: Boolean) {
-        viewModelScope.launch {
-            val prefs = repository.preferences.first()
-            if (!prefs.showWeatherWidget) return@launch
-
-            val locationKey = "${prefs.weatherCityName}:${prefs.weatherLatitude}:${prefs.weatherLongitude}"
-            val now = System.currentTimeMillis()
-            val isStale = (now - lastWeatherFetchMillis) > WEATHER_CACHE_TTL_MS || locationKey != lastWeatherKey
-            if (!force && !isStale) return@launch
-
-            weatherStateFlow.value = WeatherWidgetState.Loading
-            val result = repository.fetchWeather(
-                cityName = prefs.weatherCityName,
-                latitude = prefs.weatherLatitude,
-                longitude = prefs.weatherLongitude
-            )
-            weatherStateFlow.value = result
-            if (result is WeatherWidgetState.Ready) {
-                lastWeatherFetchMillis = now
-                lastWeatherKey = locationKey
-            }
-        }
-    }
+    private data class ComputedAppsTuple(
+        val allApps: List<AppInfo>,
+        val filteredDrawer: List<AppInfo>,
+        val dockApps: List<AppInfo>,
+        val placedApps: List<AppInfo>
+    )
 
     private data class DrawerInteractionState(
         val query: String,
@@ -312,18 +295,6 @@ class LauncherViewModel(
         val isStudioOpen: Boolean,
         val isIconPackStudioOpen: Boolean = false
     )
-
-    private data class EnvironmentState(
-        val isRenderingActive: Boolean,
-        val weatherState: WeatherWidgetState,
-        val telemetry: SystemTelemetry,
-        val cityResults: List<CitySearchResult>,
-        val isSearchingCity: Boolean
-    )
-
-    companion object {
-        private const val WEATHER_CACHE_TTL_MS = 15 * 60 * 1000L
-    }
 }
 
 class LauncherViewModelFactory(

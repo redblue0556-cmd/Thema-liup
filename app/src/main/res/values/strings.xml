@@ -4,7 +4,6 @@
     <string name="drawer_title">Applications</string>
     <string name="theme_studio_title">Liquid Glass Studio</string>
     <string name="set_default_launcher">Set as Default Home</string>
-    <string name="weather_refresh_cd">Refresh weather</string>
     <string name="open_theme_studio_cd">Open Liquid Glass Studio</string>
     <string name="open_drawer_cd">Open App Drawer</string>
     <string name="close_drawer_cd">Close App Drawer</string>
@@ -12,6 +11,8 @@
     <string name="no_apps_found">No matching applications</string>
     <string name="pin_to_dock">Pin to Dock</string>
     <string name="unpin_from_dock">Unpin from Dock</string>
+    <string name="place_on_home">Place on Home Grid</string>
+    <string name="remove_from_home">Remove from Home Grid</string>
     <string name="app_info">App Info</string>
     <string name="uninstall_app">Uninstall</string>
     <string name="lifecycle_active">GPU ACTIVE</string>

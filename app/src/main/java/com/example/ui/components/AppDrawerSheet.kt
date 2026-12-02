@@ -88,6 +88,7 @@ enum class DrawerFilterTab(val label: String) {
 fun AppDrawerOverlay(
     apps: List<AppInfo>,
     pinnedKeys: Set<String>,
+    placedHomeKeys: Set<String>,
     searchQuery: String,
     activeFilter: DrawerFilterTab,
     iconStyleMode: IconStyleMode,
@@ -100,6 +101,7 @@ fun AppDrawerOverlay(
     onFilterChange: (DrawerFilterTab) -> Unit,
     onAppClick: (AppInfo) -> Unit,
     onTogglePin: (AppInfo) -> Unit,
+    onTogglePlaceHome: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
     onUninstallApp: (AppInfo) -> Unit,
     onDismiss: () -> Unit,
@@ -176,9 +178,9 @@ fun AppDrawerOverlay(
                     .height(52.dp),
                 shape = RoundedCornerShape(26.dp),
                 accentColor = accentColor,
-                tintColor = Color(0x36131C33),
                 refractionIntensity = refractionIntensity,
-                shaderTime = shaderTime
+                shaderTime = shaderTime,
+                showBubbles = false
             ) {
                 Row(
                     modifier = Modifier
@@ -306,6 +308,7 @@ fun AppDrawerOverlay(
                             contentType = { "app_tile" }
                         ) { app ->
                             val isPinned = pinnedKeys.contains(app.componentKey)
+                            val isPlacedOnHome = placedHomeKeys.contains(app.componentKey)
                             Box {
                                 MonochromeAppTile(
                                     app = app,
@@ -316,7 +319,7 @@ fun AppDrawerOverlay(
                                     onLongClick = { contextMenuApp = app },
                                     iconSize = 54.dp,
                                     showLabel = true,
-                                    isPinnedBadge = isPinned,
+                                    isPinnedBadge = isPinned || isPlacedOnHome,
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
@@ -325,6 +328,29 @@ fun AppDrawerOverlay(
                                     onDismissRequest = { contextMenuApp = null },
                                     modifier = Modifier.background(ObsidianSurface)
                                 ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (isPlacedOnHome) {
+                                                    stringResource(R.string.remove_from_home)
+                                                } else {
+                                                    stringResource(R.string.place_on_home)
+                                                },
+                                                color = FrostedWhite
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PushPin,
+                                                contentDescription = null,
+                                                tint = accentColor
+                                            )
+                                        },
+                                        onClick = {
+                                            contextMenuApp = null
+                                            onTogglePlaceHome(app)
+                                        }
+                                    )
                                     DropdownMenuItem(
                                         text = {
                                             Text(

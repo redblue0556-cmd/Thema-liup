@@ -15,18 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Thunderstorm
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,28 +39,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.AppInfo
 import com.example.domain.model.IconStyleMode
 import com.example.domain.model.SystemTelemetry
-import com.example.domain.model.WeatherWidgetState
 import com.example.ui.engine.LiquidGlassSurface
 import com.example.ui.engine.frostedPillSurface
 import com.example.ui.theme.FrostedWhite
-import com.example.ui.theme.MutedSlate
-import com.example.ui.theme.SilverMist
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val CrystalTextShadow = Shadow(
+    color = Color(0x8C060E1C),
+    offset = Offset(0f, 2.5f),
+    blurRadius = 10f
+)
 
 @Composable
 fun ClockTelemetryHeroWidget(
@@ -81,7 +82,7 @@ fun ClockTelemetryHeroWidget(
 ) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
-    // Pause clock tick coroutine completely when launcher is inactive (Zero Idle Drain)
+    // Minute-aligned clock tick that halts completely when backgrounded or screen-off
     LaunchedEffect(isRenderingActive) {
         if (!isRenderingActive) return@LaunchedEffect
         while (true) {
@@ -100,9 +101,8 @@ fun ClockTelemetryHeroWidget(
         modifier = modifier
             .fillMaxWidth()
             .testTag("clock_hero_widget"),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(30.dp),
         accentColor = accentColor,
-        tintColor = Color(0x3210182C),
         refractionIntensity = refractionIntensity,
         shaderTime = shaderTime
     ) {
@@ -118,8 +118,8 @@ fun ClockTelemetryHeroWidget(
             ) {
                 Text(
                     text = dateText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SilverMist.copy(alpha = 0.88f),
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
+                    color = FrostedWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -132,8 +132,8 @@ fun ClockTelemetryHeroWidget(
                         modifier = Modifier
                             .frostedPillSurface(
                                 shape = RoundedCornerShape(50),
-                                fillColor = Color(0x28FFFFFF),
-                                rimColor = accentColor.copy(alpha = 0.45f)
+                                fillColor = Color(0x30101D30),
+                                rimColor = Color(0x99FFFFFF)
                             )
                             .clickable(onClick = onOpenIconPack)
                             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -149,7 +149,7 @@ fun ClockTelemetryHeroWidget(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "ICON PACK",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
                             color = FrostedWhite
                         )
                     }
@@ -159,7 +159,11 @@ fun ClockTelemetryHeroWidget(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(40.dp)
-                            .frostedPillSurface(shape = CircleShape, fillColor = Color(0x28FFFFFF))
+                            .frostedPillSurface(
+                                shape = CircleShape,
+                                fillColor = Color(0x30101D30),
+                                rimColor = Color(0x99FFFFFF)
+                            )
                             .testTag("studio_button")
                     ) {
                         Icon(
@@ -183,14 +187,14 @@ fun ClockTelemetryHeroWidget(
             ) {
                 Text(
                     text = timeText,
-                    style = MaterialTheme.typography.displayLarge,
+                    style = MaterialTheme.typography.displayLarge.copy(shadow = CrystalTextShadow),
                     color = FrostedWhite
                 )
                 if (amPmText.isNotEmpty()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = amPmText,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(shadow = CrystalTextShadow),
                         color = accentColor,
                         modifier = Modifier.padding(bottom = 14.dp)
                     )
@@ -206,30 +210,26 @@ fun ClockTelemetryHeroWidget(
                     TelemetryMiniBadge(
                         icon = if (telemetry.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
                         text = "${telemetry.batteryPercent}%",
-                        tint = if (telemetry.isCharging) accentColor else SilverMist
+                        tint = if (telemetry.isCharging) accentColor else FrostedWhite
                     )
                     TelemetryMiniBadge(
-                        icon = Icons.Outlined.Wifi,
-                        text = telemetry.networkLabel,
-                        tint = SilverMist
+                        icon = Icons.Outlined.Memory,
+                        text = telemetry.availableRamGb,
+                        tint = FrostedWhite
                     )
                     Box(
                         modifier = Modifier
                             .frostedPillSurface(
                                 shape = RoundedCornerShape(50),
-                                fillColor = accentColor.copy(alpha = 0.14f),
-                                rimColor = accentColor.copy(alpha = 0.45f)
+                                fillColor = Color(0x38102036),
+                                rimColor = Color(0x88FFFFFF)
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = if (isRenderingActive) {
-                                stringResource(R.string.lifecycle_active)
-                            } else {
-                                stringResource(R.string.lifecycle_paused)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accentColor
+                            text = telemetry.offlineModeLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
+                            color = FrostedWhite
                         )
                     }
                 }
@@ -248,8 +248,8 @@ private fun TelemetryMiniBadge(
         modifier = Modifier
             .frostedPillSurface(
                 shape = RoundedCornerShape(50),
-                fillColor = Color(0x28FFFFFF),
-                rimColor = Color(0x30FFFFFF)
+                fillColor = Color(0x34101D30),
+                rimColor = Color(0x78FFFFFF)
             )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -263,32 +263,39 @@ private fun TelemetryMiniBadge(
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = FrostedWhite.copy(alpha = 0.90f)
+            style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
+            color = FrostedWhite
         )
     }
 }
 
 @Composable
-fun WeatherGlassWidget(
-    weatherState: WeatherWidgetState,
+fun OfflineAmbientCapsule(
+    telemetry: SystemTelemetry,
     accentColor: Color,
     refractionIntensity: Float,
     shaderTime: Float,
     onRefreshClick: () -> Unit,
-    onOpenCityPicker: () -> Unit,
+    onOpenStudio: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hour = remember { LocalDateTime.now().hour }
+    val (phaseTitle, phaseIcon) = when (hour) {
+        in 5..10 -> "Morning Dew" to Icons.Outlined.WaterDrop
+        in 11..16 -> "Clear Sky" to Icons.Outlined.WbSunny
+        in 17..20 -> "Twilight Mist" to Icons.Outlined.WaterDrop
+        else -> "Midnight Quiet" to Icons.Outlined.NightsStay
+    }
+
     LiquidGlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onOpenCityPicker)
-            .testTag("weather_glass_widget"),
-        shape = RoundedCornerShape(22.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onOpenStudio)
+            .testTag("offline_ambient_capsule"),
+        shape = RoundedCornerShape(24.dp),
         accentColor = accentColor,
-        tintColor = Color(0x2E111A30),
         refractionIntensity = refractionIntensity,
         shaderTime = shaderTime
     ) {
@@ -299,88 +306,38 @@ fun WeatherGlassWidget(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            when (weatherState) {
-                is WeatherWidgetState.Loading -> {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = phaseIcon,
+                    contentDescription = phaseTitle,
+                    tint = FrostedWhite,
+                    modifier = Modifier.size(26.dp)
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Cloud,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Syncing atmospheric data…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SilverMist
+                            text = phaseTitle,
+                            style = MaterialTheme.typography.titleMedium.copy(shadow = CrystalTextShadow),
+                            color = FrostedWhite
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${telemetry.batteryTempCelsius.toInt()}°C Device",
+                            style = MaterialTheme.typography.bodyMedium.copy(shadow = CrystalTextShadow),
+                            color = FrostedWhite.copy(alpha = 0.92f)
                         )
                     }
-                }
-
-                is WeatherWidgetState.Ready -> {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = weatherCodeToIcon(weatherState.weatherCode, weatherState.isDaytime),
-                            contentDescription = weatherState.conditionLabel,
-                            tint = accentColor,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "${weatherState.temperatureCelsius}°C",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = FrostedWhite
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = weatherState.conditionLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SilverMist,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Text(
-                                text = "${weatherState.cityName} · Wind ${weatherState.windSpeedKmh} km/h · ${weatherState.updatedTimeLabel}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MutedSlate,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                is WeatherWidgetState.Unavailable -> {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Cloud,
-                            contentDescription = null,
-                            tint = MutedSlate,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "${weatherState.cityName} · Weather Offline",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FrostedWhite
-                            )
-                            Text(
-                                text = "Tap to change city or refresh",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MutedSlate
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Zero-Drain Crystal Glass · No Internet",
+                        style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
+                        color = FrostedWhite.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -388,12 +345,12 @@ fun WeatherGlassWidget(
                 onClick = onRefreshClick,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .testTag("weather_refresh_button")
+                    .testTag("telemetry_refresh_button")
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Refresh,
-                    contentDescription = stringResource(R.string.weather_refresh_cd),
-                    tint = SilverMist,
+                    contentDescription = "Refresh local telemetry",
+                    tint = FrostedWhite,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -418,7 +375,6 @@ fun GlassSearchTriggerBar(
             .testTag("home_search_bar"),
         shape = RoundedCornerShape(27.dp),
         accentColor = accentColor,
-        tintColor = Color(0x32141E36),
         refractionIntensity = refractionIntensity,
         shaderTime = shaderTime
     ) {
@@ -431,20 +387,20 @@ fun GlassSearchTriggerBar(
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = null,
-                tint = accentColor,
+                tint = FrostedWhite,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.search_apps_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                color = SilverMist.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = CrystalTextShadow),
+                color = FrostedWhite,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "SWIPE ↑",
-                style = MaterialTheme.typography.labelSmall,
-                color = MutedSlate
+                style = MaterialTheme.typography.labelSmall.copy(shadow = CrystalTextShadow),
+                color = FrostedWhite.copy(alpha = 0.85f)
             )
         }
     }
@@ -467,11 +423,11 @@ fun FloatingGlassDock(
         modifier = modifier
             .fillMaxWidth()
             .testTag("floating_glass_dock"),
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(32.dp),
         accentColor = accentColor,
-        tintColor = Color(0x3D11192E),
         refractionIntensity = refractionIntensity,
-        shaderTime = shaderTime
+        shaderTime = shaderTime,
+        showBubbles = false
     ) {
         Row(
             modifier = Modifier
@@ -494,7 +450,6 @@ fun FloatingGlassDock(
                 )
             }
 
-            // Dedicated App Drawer Glass Pill Button
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -509,8 +464,8 @@ fun FloatingGlassDock(
                         .size(50.dp)
                         .frostedPillSurface(
                             shape = RoundedCornerShape(18.dp),
-                            fillColor = accentColor.copy(alpha = 0.22f),
-                            rimColor = accentColor.copy(alpha = 0.65f)
+                            fillColor = Color(0x40FFFFFF),
+                            rimColor = Color(0xB8FFFFFF)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -524,13 +479,4 @@ fun FloatingGlassDock(
             }
         }
     }
-}
-
-private fun weatherCodeToIcon(code: Int, isDaytime: Boolean): ImageVector = when (code) {
-    0, 1 -> if (isDaytime) Icons.Outlined.WbSunny else Icons.Outlined.NightsStay
-    2, 3, 45, 48 -> Icons.Outlined.Cloud
-    51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> Icons.Outlined.WaterDrop
-    71, 73, 75, 77, 85, 86 -> Icons.Outlined.AcUnit
-    95, 96, 99 -> Icons.Outlined.Thunderstorm
-    else -> Icons.Outlined.Cloud
 }

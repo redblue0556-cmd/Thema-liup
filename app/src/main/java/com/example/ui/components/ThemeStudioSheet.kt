@@ -20,17 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -38,10 +36,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,9 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.AnimeBackdropScene
-import com.example.domain.model.CitySearchResult
 import com.example.domain.model.IconStyleMode
 import com.example.domain.model.LauncherPreferences
+import com.example.domain.model.WallpaperTarget
 import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.GlassSurfaceBase
 import com.example.ui.theme.MutedSlate
@@ -67,23 +61,22 @@ import com.example.ui.theme.SilverMist
 @Composable
 fun ThemeStudioSheet(
     preferences: LauncherPreferences,
-    cityResults: List<CitySearchResult>,
-    isSearchingCity: Boolean,
+    statusMessage: String?,
     onSelectScene: (AnimeBackdropScene) -> Unit,
     onSelectIconStyle: (IconStyleMode) -> Unit,
     onBlurChange: (Float) -> Unit,
     onRefractionChange: (Float) -> Unit,
+    onToggleLayoutLocked: (Boolean) -> Unit,
     onToggle24HourClock: (Boolean) -> Unit,
-    onToggleWeatherWidget: (Boolean) -> Unit,
+    onToggleAmbientCard: (Boolean) -> Unit,
     onToggleTelemetryPill: (Boolean) -> Unit,
     onToggleAnimateShaders: (Boolean) -> Unit,
-    onSearchCities: (String) -> Unit,
-    onSelectCity: (CitySearchResult) -> Unit,
+    onApplyWallpaper: (WallpaperTarget) -> Unit,
+    onOpenIconPack: () -> Unit,
     onSetDefaultHome: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var cityQuery by remember { mutableStateOf("") }
     val accentColor = preferences.backdropScene.accentHex
 
     ModalBottomSheet(
@@ -109,8 +102,91 @@ fun ThemeStudioSheet(
                 color = FrostedWhite
             )
 
-            // 1. Anime Backdrop Scenes
-            StudioSectionHeader("Anime Atmosphere Shader")
+            // 1. Apply Liquid Glass Look Only (Keep Existing Phone App Layout!)
+            StudioSectionHeader("Apply Liquid Glass Only (Keep Placed Layout)")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(GlassSurfaceBase)
+                    .border(0.9.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Only updates the crystal wallpaper and Liquid Glass icon style — never moves or resets the apps you already placed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SilverMist
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WallpaperTarget.entries.forEach { target ->
+                        Button(
+                            onClick = { onApplyWallpaper(target) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor.copy(alpha = 0.22f),
+                                contentColor = FrostedWhite
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("apply_wallpaper_${target.name}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Wallpaper,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = target.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenIconPack,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("studio_open_icon_pack_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Layers,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Apply Liquid Glass Icon Pack (Keep Layout)",
+                        color = FrostedWhite,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                if (statusMessage != null) {
+                    Text(
+                        text = statusMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accentColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accentColor.copy(alpha = 0.14f))
+                            .padding(10.dp)
+                    )
+                }
+            }
+
+            // 2. Wallpaper & Anime Backdrop Scenes
+            StudioSectionHeader("Wallpaper & Atmosphere")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnimeBackdropScene.entries.chunked(2).forEach { rowScenes ->
                     Row(
@@ -156,19 +232,22 @@ fun ThemeStudioSheet(
                                     Text(
                                         text = scene.subtitle,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = SilverMist.copy(alpha = 0.78f),
+                                        color = SilverMist.copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
+                        if (rowScenes.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
 
-            // 2. Icon Style Modes
-            StudioSectionHeader("Icon Pack Aesthetic")
+            // 3. Icon Style Modes (Only changes appearance, preserves layout)
+            StudioSectionHeader("Icon Glass Appearance (Layout Preserved)")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconStyleMode.entries.forEach { mode ->
                     val selected = mode == preferences.iconStyleMode
@@ -204,8 +283,8 @@ fun ThemeStudioSheet(
                 }
             }
 
-            // 3. Liquid Glass Engine Tuning
-            StudioSectionHeader("Liquid Glass Refraction & Blur")
+            // 4. Liquid Glass Engine Tuning
+            StudioSectionHeader("Crystal Glass Refraction & Blur")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -218,13 +297,13 @@ fun ThemeStudioSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Specular Refraction", style = MaterialTheme.typography.bodyMedium, color = FrostedWhite)
+                    Text("Glass Gloss & Refraction", style = MaterialTheme.typography.bodyMedium, color = FrostedWhite)
                     Text("${(preferences.refractionIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = accentColor)
                 }
                 Slider(
                     value = preferences.refractionIntensity,
                     onValueChange = onRefractionChange,
-                    valueRange = 0.1f..1.0f,
+                    valueRange = 0.2f..1.0f,
                     colors = SliderDefaults.colors(
                         thumbColor = accentColor,
                         activeTrackColor = accentColor
@@ -249,77 +328,8 @@ fun ThemeStudioSheet(
                 )
             }
 
-            // 4. Weather City Selector
-            StudioSectionHeader("Weather Location (${preferences.weatherCityName})")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(GlassSurfaceBase)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = cityQuery,
-                    onValueChange = { cityQuery = it },
-                    placeholder = { Text("Search city (e.g., Kyoto, Seoul, London)") },
-                    singleLine = true,
-                    trailingIcon = {
-                        IconButton(onClick = { onSearchCities(cityQuery) }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = "Search city",
-                                tint = accentColor
-                            )
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = accentColor,
-                        unfocusedBorderColor = Color(0x36FFFFFF),
-                        focusedTextColor = FrostedWhite,
-                        unfocusedTextColor = FrostedWhite
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (isSearchingCity) {
-                    Text(
-                        text = "Searching cities…",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SilverMist
-                    )
-                }
-
-                cityResults.forEach { result ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onSelectCity(result)
-                                cityQuery = ""
-                            }
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocationOn,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = result.formattedName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FrostedWhite
-                        )
-                    }
-                }
-            }
-
-            // 5. Widget & Power Toggles
-            StudioSectionHeader("Widgets & Zero-Drain Engine")
+            // 5. Layout Lock, Offline Widgets & Zero-Drain Battery
+            StudioSectionHeader("Layout Protection & Zero-Drain Battery")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -327,34 +337,33 @@ fun ThemeStudioSheet(
                     .background(GlassSurfaceBase)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
+                StudioSwitchRow("Lock Placed App Layout", preferences.layoutLocked, accentColor, onToggleLayoutLocked)
                 StudioSwitchRow("24-Hour Clock", preferences.use24HourClock, accentColor, onToggle24HourClock)
-                StudioSwitchRow("Live Weather Capsule", preferences.showWeatherWidget, accentColor, onToggleWeatherWidget)
-                StudioSwitchRow("Battery & Network Telemetry", preferences.showTelemetryPill, accentColor, onToggleTelemetryPill)
-                StudioSwitchRow("Animate AGSL Shaders", preferences.animateShaders, accentColor, onToggleAnimateShaders)
+                StudioSwitchRow("Ambient Device Capsule", preferences.showAmbientCard, accentColor, onToggleAmbientCard)
+                StudioSwitchRow("Battery & RAM Badges", preferences.showTelemetryPill, accentColor, onToggleTelemetryPill)
+                StudioSwitchRow("Animate Preset Shaders", preferences.animateShaders, accentColor, onToggleAnimateShaders)
             }
 
-            // 6. Default Launcher Action
-            Button(
+            // 6. Optional Built-in Launcher Mode
+            OutlinedButton(
                 onClick = onSetDefaultHome,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = ObsidianVoid
-                ),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
                     .testTag("set_default_launcher_button")
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Home,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    tint = SilverMist,
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.set_default_launcher),
-                    style = MaterialTheme.typography.titleMedium
+                    text = "Optional: ${stringResource(R.string.set_default_launcher)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = SilverMist
                 )
             }
         }

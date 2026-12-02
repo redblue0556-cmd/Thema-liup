@@ -2,7 +2,6 @@ package com.example.ui.engine
 
 import android.graphics.RuntimeShader
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -11,41 +10,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.domain.model.AnimeBackdropScene
-import com.example.ui.theme.GlassRimBright
-import com.example.ui.theme.GlassRimCyan
-import com.example.ui.theme.GlassRimShadow
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Hardware-accelerated "Liquid Glass" visual engine powered by Android Graphics Shading Language
- * (AGSL RuntimeShader on API 33+) with automatic Canvas/Brush fallback for API 26-32.
+ * Hardware-accelerated Clear Liquid Glass & Water-Bubble visual engine.
  *
- * Rendering is strictly gated by [isRenderingActive] so GPU/CPU frame scheduling halts completely
- * when the launcher is backgrounded or the screen turns off (Zero Idle Drain).
+ * Uses AGSL [RuntimeShader] on API 33+ (wrapped in safe fallback catches for all OEM GPUs)
+ * paired with a physically inspired convex glass meniscus, caustic light-bounce, and
+ * prismatic crystal rim on API 26-32.
+ *
+ * Battery Optimization: [rememberLifecycleAwareShaderTime] defaults to static crystal rendering
+ * (0% idle GPU/CPU drain) and completely halts frame loops when backgrounded or screen-off.
  */
 object LiquidGlassRenderer {
 
-    /**
-     * AGSL fragment shader rendering an atmospheric cel-inspired anime sky with volumetric moon
-     * halo, drifting aurora cloud bands, and twinkling starfield.
-     */
     const val ANIME_BACKDROP_AGSL = """
         uniform float2 uResolution;
         uniform float uTime;
@@ -71,28 +63,15 @@ object LiquidGlassRenderer {
             return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
         }
 
-        float fbm(float2 p) {
-            float v = 0.0;
-            float amp = 0.5;
-            for (int i = 0; i < 3; i++) {
-                v += amp * noise(p);
-                p = p * 2.02 + float2(13.7, 7.3);
-                amp *= 0.5;
-            }
-            return v;
-        }
-
         half4 main(float2 fragCoord) {
             float2 res = max(uResolution, float2(1.0, 1.0));
             float2 uv = fragCoord / res;
             float aspect = res.x / res.y;
             float2 p = float2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-            // Base 3-stop atmospheric sky gradient
             float3 sky = mix(uColorTop.rgb, uColorMid.rgb, smoothstep(0.0, 0.55, uv.y));
             sky = mix(sky, uColorHorizon.rgb, smoothstep(0.48, 1.0, uv.y));
 
-            //Celestial moon & soft anime atmospheric halo in upper right
             float2 moonPos = float2(0.24 * aspect, -0.22);
             float moonDist = length(p - moonPos);
             float halo = exp(-moonDist * 3.8) * 0.42;
@@ -103,65 +82,53 @@ object LiquidGlassRenderer {
             sky += uAccentColor.rgb * halo;
             sky = mix(sky, float3(0.96, 0.98, 1.0), crescent * 0.92);
 
-            // Drifting translucent anime cloud ribbons
-            float2 cloudUv = float2(uv.x * 2.4 + uTime * 0.018, uv.y * 4.5);
-            float clouds = fbm(cloudUv);
-            float cloudBand = smoothstep(0.45, 0.85, clouds) * smoothstep(0.15, 0.55, uv.y) * (1.0 - smoothstep(0.65, 0.98, uv.y));
+            float clouds = noise(float2(uv.x * 2.6 + uTime * 0.015, uv.y * 4.5));
+            float cloudBand = smoothstep(0.42, 0.85, clouds) * smoothstep(0.15, 0.55, uv.y) * (1.0 - smoothstep(0.65, 0.98, uv.y));
             sky += mix(uColorHorizon.rgb, uAccentColor.rgb, 0.35) * cloudBand * 0.28;
-
-            // Subtle twinkling starfield in upper sky
-            float2 starGrid = floor(uv * float2(42.0 * aspect, 42.0));
-            float starSeed = hash21(starGrid);
-            if (starSeed > 0.965 && uv.y < 0.62) {
-                float2 starLocal = fract(uv * float2(42.0 * aspect, 42.0)) - 0.5;
-                float d = length(starLocal);
-                float twinkle = 0.55 + 0.45 * sin(uTime * 2.1 + starSeed * 60.0);
-                float starGlow = smoothstep(0.24, 0.02, d) * twinkle * (1.0 - uv.y);
-                sky += float3(0.92, 0.96, 1.0) * starGlow * 0.85;
-            }
-
-            // Horizon atmospheric mist glow
-            float horizonMist = exp(-abs(uv.y - 0.72) * 7.5) * 0.22;
-            sky += uAccentColor.rgb * horizonMist;
 
             return half4(clamp(sky, 0.0, 1.0), 1.0);
         }
     """
 
     /**
-     * AGSL fragment shader for Liquid Glass surface caustics, edge refraction, and specular sheen.
+     * Clear crystal water-bubble AGSL shader:
+     * Computes transparent core, convex top specular meniscus, lower caustic bounce,
+     * and chromatic prism edge refraction.
      */
     const val LIQUID_GLASS_SURFACE_AGSL = """
         uniform float2 uResolution;
         uniform float uTime;
         uniform float uRefraction;
-        uniform float4 uTintColor;
         uniform float4 uAccentColor;
 
         half4 main(float2 fragCoord) {
             float2 res = max(uResolution, float2(1.0, 1.0));
             float2 uv = fragCoord / res;
 
-            // Organic liquid caustic wave
-            float waveA = sin(uv.x * 5.2 + uTime * 0.45 + cos(uv.y * 3.8 - uTime * 0.3));
-            float waveB = cos(uv.y * 6.0 - uTime * 0.35 + sin(uv.x * 4.1));
-            float caustic = (waveA * 0.5 + waveB * 0.5) * 0.5 + 0.5;
+            // Soft optical wave ripple across crystal surface
+            float wave = sin(uv.x * 4.8 + uTime * 0.4 + cos(uv.y * 3.5 - uTime * 0.25));
+            float caustic = (wave * 0.5 + 0.5) * 0.06 * uRefraction;
 
-            // Diagonal top-left specular glass reflection
-            float diag = (1.0 - uv.x * 0.65 - uv.y * 0.85);
-            float specular = smoothstep(0.25, 0.95, diag) * 0.16 * uRefraction;
+            // Convex top-left water-bubble meniscus highlight
+            float topCurve = exp(-pow((uv.x - 0.38) * 1.45, 2.0)) * smoothstep(0.42, 0.0, uv.y);
+            float topSheen = topCurve * 0.34 * uRefraction;
 
-            // Fresnel rim luminance near card perimeter
+            // Bottom internal light bounce (water droplet refraction)
+            float bottomBounce = exp(-pow((uv.x - 0.55) * 1.6, 2.0)) * smoothstep(0.65, 1.0, uv.y) * 0.20 * uRefraction;
+
+            // Edge Fresnel luminance
             float2 edge = min(uv, 1.0 - uv);
             float rimDist = min(edge.x, edge.y);
-            float rim = smoothstep(0.14, 0.0, rimDist) * 0.14 * uRefraction;
+            float rim = smoothstep(0.12, 0.0, rimDist) * 0.24 * uRefraction;
 
-            float3 base = uTintColor.rgb;
-            base += uAccentColor.rgb * (caustic * 0.09 * uRefraction + rim * 0.55);
-            base += float3(1.0, 1.0, 1.0) * (specular + rim * 0.45);
+            float3 crystal = float3(0.94, 0.98, 1.0) * (topSheen + rim * 0.65 + caustic);
+            crystal += uAccentColor.rgb * (bottomBounce + rim * 0.45);
+            // Subtle cool shadow tint solely to keep white glyphs legible over bright skies
+            float3 coreShade = float3(0.05, 0.09, 0.16);
+            float3 finalColor = mix(coreShade, crystal, clamp(topSheen + bottomBounce + rim + 0.48, 0.0, 1.0));
 
-            float alpha = clamp(uTintColor.a + specular * 0.45 + rim * 0.35, 0.10, 0.62);
-            return half4(clamp(base, 0.0, 1.0), alpha);
+            float alpha = clamp(0.14 + topSheen * 0.72 + bottomBounce * 0.55 + rim * 0.50, 0.12, 0.52);
+            return half4(clamp(finalColor, 0.0, 1.0), alpha);
         }
     """
 
@@ -190,95 +157,130 @@ object LiquidGlassRenderer {
         return shaderTime
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun createBackdropShader(): RuntimeShader = RuntimeShader(ANIME_BACKDROP_AGSL)
+    fun tryCreateBackdropShader(): RuntimeShader? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return runCatching { RuntimeShader(ANIME_BACKDROP_AGSL) }.getOrNull()
+    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun createGlassSurfaceShader(): RuntimeShader = RuntimeShader(LIQUID_GLASS_SURFACE_AGSL)
+    fun tryCreateGlassSurfaceShader(): RuntimeShader? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return runCatching { RuntimeShader(LIQUID_GLASS_SURFACE_AGSL) }.getOrNull()
+    }
 }
 
 /**
- * Reusable Liquid Glass container combining translucent frosted layers, AGSL specular refraction
- * (API 33+) or gradient sheen fallback (API 26-32), and crisp inner rim highlights.
+ * Crystal-clear Water-Bubble / Liquid Glass container.
+ * Renders a transparent refractive glass lens with convex top meniscus reflection,
+ * bottom internal bounce caustic, delicate micro-bubble specular dots, and a
+ * multi-stop prismatic glass border.
  */
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
-    accentColor: Color = Color(0xFF7CE8FF),
-    tintColor: Color = Color(0x3611192E),
-    refractionIntensity: Float = 0.78f,
+    shape: Shape = RoundedCornerShape(26.dp),
+    accentColor: Color = Color(0xFFA8E6FF),
+    refractionIntensity: Float = 0.88f,
     shaderTime: Float = 0f,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 1.2.dp,
+    showBubbles: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val rimBrush = remember(accentColor, refractionIntensity) {
         Brush.linearGradient(
             colors = listOf(
-                GlassRimBright.copy(alpha = (0.45f * refractionIntensity).coerceIn(0.12f, 0.65f)),
-                GlassRimCyan.copy(alpha = (0.32f * refractionIntensity).coerceIn(0.08f, 0.45f)),
-                accentColor.copy(alpha = (0.20f * refractionIntensity).coerceIn(0.05f, 0.35f)),
-                GlassRimShadow
+                Color.White.copy(alpha = (0.82f * refractionIntensity).coerceIn(0.25f, 0.92f)),
+                accentColor.copy(alpha = (0.48f * refractionIntensity).coerceIn(0.15f, 0.65f)),
+                Color(0x55FFD6EE).copy(alpha = (0.28f * refractionIntensity).coerceIn(0.08f, 0.40f)),
+                Color.White.copy(alpha = (0.42f * refractionIntensity).coerceIn(0.14f, 0.55f))
             )
         )
     }
 
-    val useAgsl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val surfaceShader = remember(useAgsl) {
-        if (useAgsl && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            LiquidGlassRenderer.createGlassSurfaceShader()
-        } else {
-            null
-        }
-    }
+    val surfaceShader = remember { LiquidGlassRenderer.tryCreateGlassSurfaceShader() }
 
     val glassBackgroundModifier = Modifier.drawBehind {
+        if (size.width <= 1f || size.height <= 1f) return@drawBehind
+
+        var drewAgsl = false
         if (surfaceShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            surfaceShader.setFloatUniform("uResolution", size.width, size.height)
-            surfaceShader.setFloatUniform("uTime", shaderTime)
-            surfaceShader.setFloatUniform("uRefraction", refractionIntensity)
-            surfaceShader.setFloatUniform(
-                "uTintColor",
-                tintColor.red,
-                tintColor.green,
-                tintColor.blue,
-                tintColor.alpha
-            )
-            surfaceShader.setFloatUniform(
-                "uAccentColor",
-                accentColor.red,
-                accentColor.green,
-                accentColor.blue,
-                accentColor.alpha
-            )
-            drawRect(brush = ShaderBrush(surfaceShader))
-        } else {
-            // High-craft API 26-32 fallback with specular sheen & liquid reflection
-            drawRect(color = tintColor)
-            val phase = shaderTime * 0.4f
-            val shimmerX = size.width * (0.28f + 0.12f * sin(phase))
-            val shimmerY = size.height * (0.18f + 0.08f * cos(phase))
+            drewAgsl = runCatching {
+                surfaceShader.setFloatUniform("uResolution", size.width, size.height)
+                surfaceShader.setFloatUniform("uTime", shaderTime)
+                surfaceShader.setFloatUniform("uRefraction", refractionIntensity)
+                surfaceShader.setFloatUniform(
+                    "uAccentColor",
+                    accentColor.red,
+                    accentColor.green,
+                    accentColor.blue,
+                    accentColor.alpha
+                )
+                drawRect(brush = ShaderBrush(surfaceShader))
+                true
+            }.getOrDefault(false)
+        }
+
+        if (!drewAgsl) {
+            // Clear transparent glass base (lets wallpaper shine through cleanly)
             drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f * refractionIntensity),
+                        Color(0xFF0E1B2E).copy(alpha = 0.16f),
+                        accentColor.copy(alpha = 0.14f * refractionIntensity)
+                    )
+                )
+            )
+        }
+
+        // Convex top meniscus gloss reflection (water-lens sheen)
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.34f * refractionIntensity),
+                    Color.White.copy(alpha = 0.06f * refractionIntensity),
+                    Color.Transparent
+                ),
+                startY = 0f,
+                endY = size.height * 0.48f
+            ),
+            topLeft = Offset(size.width * 0.03f, 2f),
+            size = Size(size.width * 0.94f, size.height * 0.45f),
+            cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx())
+        )
+
+        // Bottom internal caustic glow (physics of light passing through clear glass/water)
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accentColor.copy(alpha = 0.22f * refractionIntensity),
+                    Color.Transparent
+                ),
+                center = Offset(size.width * 0.62f, size.height * 0.95f),
+                radius = maxOf(size.width, size.height) * 0.65f
+            )
+        )
+
+        // Subtle refractive water-bubble accents near upper-right edge
+        if (showBubbles && size.width > 80.dp.toPx()) {
+            val b1 = Offset(size.width * 0.88f, size.height * 0.24f)
+            drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.14f * refractionIntensity),
-                        accentColor.copy(alpha = 0.07f * refractionIntensity),
+                        Color.White.copy(alpha = 0.45f * refractionIntensity),
+                        accentColor.copy(alpha = 0.16f * refractionIntensity),
                         Color.Transparent
                     ),
-                    center = Offset(shimmerX, shimmerY),
-                    radius = maxOf(size.width, size.height) * 0.95f
-                )
+                    center = b1,
+                    radius = 10.dp.toPx()
+                ),
+                radius = 10.dp.toPx(),
+                center = b1
             )
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.10f * refractionIntensity),
-                        Color.Transparent,
-                        accentColor.copy(alpha = 0.05f * refractionIntensity)
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height)
-                )
+            val b2 = Offset(size.width * 0.82f, size.height * 0.18f)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.42f * refractionIntensity),
+                radius = 3.5.dp.toPx(),
+                center = b2
             )
         }
     }
@@ -293,15 +295,13 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Lightweight frosted pill modifier for small badges, scrubber tracks, and chips.
+ * Clear frosted crystal pill modifier for small badges and quick controls.
  */
 fun Modifier.frostedPillSurface(
     shape: Shape = RoundedCornerShape(50),
-    fillColor: Color = Color(0x38121B30),
-    rimColor: Color = Color(0x45FFFFFF)
+    fillColor: Color = Color(0x28FFFFFF),
+    rimColor: Color = Color(0x78FFFFFF)
 ): Modifier = this
     .clip(shape)
     .background(fillColor)
-    .border(width = 0.8.dp, color = rimColor, shape = shape)
-
-internal fun degreesToRadians(deg: Float): Float = (deg * PI.toFloat()) / 180f
+    .border(width = 0.9.dp, color = rimColor, shape = shape)

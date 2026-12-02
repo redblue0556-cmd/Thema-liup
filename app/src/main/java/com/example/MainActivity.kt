@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -12,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -22,11 +22,11 @@ import com.example.ui.viewmodel.LauncherViewModel
 import com.example.ui.viewmodel.LauncherViewModelFactory
 
 /**
- * Single-activity Home Launcher host.
+ * Single-activity offline Home Launcher & Icon Pack Studio host.
  *
- * Enforces edge-to-edge dark system bars and attaches both a [LifecycleEventObserver] and a
- * screen-power [BroadcastReceiver] (`ACTION_SCREEN_OFF` / `ACTION_SCREEN_ON`) to guarantee zero
- * GPU shader frames, sensor work, or coroutine ticks when backgrounded or when the display sleeps.
+ * Uses [ContextCompat.RECEIVER_EXPORTED] wrapped safely in [runCatching] for system power
+ * broadcasts (`ACTION_SCREEN_OFF`, `ACTION_SCREEN_ON`) to avoid Android 14+ OEM crashes while
+ * pausing rendering when backgrounded or sleeping.
  */
 class MainActivity : ComponentActivity() {
 
@@ -94,17 +94,22 @@ class MainActivity : ComponentActivity() {
                 }
 
                 lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    registerReceiver(screenReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
-                } else {
-                    @Suppress("DEPRECATION")
-                    registerReceiver(screenReceiver, screenFilter)
-                }
+                val registered = runCatching {
+                    ContextCompat.registerReceiver(
+                        this@MainActivity,
+                        screenReceiver,
+                        screenFilter,
+                        ContextCompat.RECEIVER_EXPORTED
+                    )
+                    true
+                }.getOrDefault(false)
                 syncRenderState()
 
                 onDispose {
                     lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
-                    runCatching { unregisterReceiver(screenReceiver) }
+                    if (registered) {
+                        runCatching { unregisterReceiver(screenReceiver) }
+                    }
                 }
             }
 

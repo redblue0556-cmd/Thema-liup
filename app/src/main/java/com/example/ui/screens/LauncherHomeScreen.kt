@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,14 +31,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.domain.model.AnimeBackdropScene
 import com.example.ui.components.AnimeBackdropCanvas
 import com.example.ui.components.AppDrawerOverlay
 import com.example.ui.components.ClockTelemetryHeroWidget
 import com.example.ui.components.FloatingGlassDock
 import com.example.ui.components.GlassSearchTriggerBar
 import com.example.ui.components.IconPackStudioSheet
+import com.example.ui.components.MonochromeAppTile
+import com.example.ui.components.OfflineAmbientCapsule
 import com.example.ui.components.ThemeStudioSheet
-import com.example.ui.components.WeatherGlassWidget
 import com.example.ui.engine.LiquidGlassRenderer
 import com.example.ui.viewmodel.LauncherViewModel
 
@@ -50,12 +53,13 @@ fun LauncherHomeScreen(
     val prefs = uiState.preferences
     val accentColor = prefs.backdropScene.accentHex
 
+    // Only tick GPU shader time when using an animated procedural scene AND enabled
+    val shouldAnimate = prefs.animateShaders && prefs.backdropScene != AnimeBackdropScene.ANIME_WALLPAPER
     val shaderTime by LiquidGlassRenderer.rememberLifecycleAwareShaderTime(
         isRenderingActive = uiState.isRenderingActive,
-        animateShaders = prefs.animateShaders
+        animateShaders = shouldAnimate
     )
 
-    // A Home Launcher must gracefully absorb system Back presses on the home workspace.
     BackHandler(enabled = true) {
         when {
             uiState.isIconPackStudioOpen -> viewModel.closeIconPackStudio()
@@ -82,7 +86,7 @@ fun LauncherHomeScreen(
             }
             .testTag("launcher_root")
     ) {
-        // Layer 0: Programmatic Zero-Asset AGSL Anime Sky & Sakura Backdrop
+        // Layer 0: Featured Anime Wallpaper or Procedural Backdrop
         AnimeBackdropCanvas(
             scene = prefs.backdropScene,
             shaderTime = shaderTime,
@@ -90,7 +94,7 @@ fun LauncherHomeScreen(
             isDrawerOpen = uiState.isDrawerOpen
         )
 
-        // Layer 1: Minimalist Home Workspace (Widgets + Breathing Room + Floating Glass Dock)
+        // Layer 1: Minimalist Crystal Liquid Glass Home Workspace
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -123,14 +127,14 @@ fun LauncherHomeScreen(
                         onOpenStudio = viewModel::openThemeStudio
                     )
 
-                    if (prefs.showWeatherWidget) {
-                        WeatherGlassWidget(
-                            weatherState = uiState.weatherState,
+                    if (prefs.showAmbientCard) {
+                        OfflineAmbientCapsule(
+                            telemetry = uiState.telemetry,
                             accentColor = accentColor,
                             refractionIntensity = prefs.refractionIntensity,
                             shaderTime = shaderTime,
-                            onRefreshClick = viewModel::refreshWeather,
-                            onOpenCityPicker = viewModel::openThemeStudio
+                            onRefreshClick = viewModel::refreshTelemetry,
+                            onOpenStudio = viewModel::openThemeStudio
                         )
                     }
 
@@ -142,8 +146,48 @@ fun LauncherHomeScreen(
                     )
                 }
 
-                // Bottom breathing space showcases the anime sky/torii/sakura shader art
-                Spacer(modifier = Modifier.weight(1f))
+                // Breathing space showcases the anime character; placed home apps stay in their exact fixed order
+                if (uiState.placedHomeApps.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(vertical = 10.dp),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        uiState.placedHomeApps.chunked(4).forEach { rowApps ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowApps.forEach { app ->
+                                    MonochromeAppTile(
+                                        app = app,
+                                        iconStyleMode = prefs.iconStyleMode,
+                                        accentColor = accentColor,
+                                        loadIcon = viewModel::loadAppIcon,
+                                        onClick = { viewModel.launchApp(app) },
+                                        onLongClick = {
+                                            if (prefs.layoutLocked) {
+                                                viewModel.openThemeStudio()
+                                            } else {
+                                                viewModel.togglePlaceHomeApp(app)
+                                            }
+                                        },
+                                        iconSize = 52.dp,
+                                        showLabel = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(4 - rowApps.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
 
                 FloatingGlassDock(
                     pinnedApps = uiState.pinnedDockApps,
@@ -153,7 +197,13 @@ fun LauncherHomeScreen(
                     shaderTime = shaderTime,
                     loadIcon = viewModel::loadAppIcon,
                     onAppClick = viewModel::launchApp,
-                    onAppLongClick = { viewModel.openThemeStudio() },
+                    onAppLongClick = { app ->
+                        if (prefs.layoutLocked) {
+                            viewModel.openThemeStudio()
+                        } else {
+                            viewModel.togglePinApp(app)
+                        }
+                    },
                     onOpenDrawerClick = { viewModel.openDrawer(focusSearch = false) }
                 )
 
@@ -161,7 +211,7 @@ fun LauncherHomeScreen(
             }
         }
 
-        // Layer 2: Smooth Spring-Animated App Drawer Overlay
+        // Layer 2: App Drawer Overlay
         AnimatedVisibility(
             visible = uiState.isDrawerOpen,
             enter = fadeIn(
@@ -183,6 +233,7 @@ fun LauncherHomeScreen(
             AppDrawerOverlay(
                 apps = uiState.filteredDrawerApps,
                 pinnedKeys = prefs.pinnedComponentKeys.toSet(),
+                placedHomeKeys = prefs.placedHomeKeys.toSet(),
                 searchQuery = uiState.searchQuery,
                 activeFilter = uiState.activeFilter,
                 iconStyleMode = prefs.iconStyleMode,
@@ -195,28 +246,29 @@ fun LauncherHomeScreen(
                 onFilterChange = viewModel::onFilterChanged,
                 onAppClick = viewModel::launchApp,
                 onTogglePin = viewModel::togglePinApp,
+                onTogglePlaceHome = viewModel::togglePlaceHomeApp,
                 onOpenAppInfo = viewModel::openAppInfo,
                 onUninstallApp = viewModel::requestUninstall,
                 onDismiss = viewModel::closeDrawer
             )
         }
 
-        // Layer 3: Liquid Glass Theme & Shader Studio Sheet
+        // Layer 3: Theme & Crystal Glass Studio
         if (uiState.isStudioOpen) {
             ThemeStudioSheet(
                 preferences = prefs,
-                cityResults = uiState.citySearchResults,
-                isSearchingCity = uiState.isSearchingCity,
+                statusMessage = uiState.themeStatusMessage,
                 onSelectScene = viewModel::selectBackdropScene,
                 onSelectIconStyle = viewModel::selectIconStyleMode,
                 onBlurChange = viewModel::updateGlassBlur,
                 onRefractionChange = viewModel::updateRefraction,
+                onToggleLayoutLocked = viewModel::toggleLayoutLocked,
                 onToggle24HourClock = viewModel::toggle24HourClock,
-                onToggleWeatherWidget = viewModel::toggleWeatherWidget,
+                onToggleAmbientCard = viewModel::toggleAmbientCard,
                 onToggleTelemetryPill = viewModel::toggleTelemetryPill,
                 onToggleAnimateShaders = viewModel::toggleAnimateShaders,
-                onSearchCities = viewModel::searchCities,
-                onSelectCity = viewModel::selectCity,
+                onApplyWallpaper = viewModel::applyWallpaperOnly,
+                onOpenIconPack = viewModel::openIconPackStudio,
                 onSetDefaultHome = viewModel::openDefaultLauncherSettings,
                 onDismiss = viewModel::closeThemeStudio
             )
@@ -227,7 +279,9 @@ fun LauncherHomeScreen(
             IconPackStudioSheet(
                 sampleInstalledApps = uiState.allApps,
                 accentColor = accentColor,
+                wallpaperStatusMessage = uiState.themeStatusMessage,
                 loadIcon = viewModel::loadAppIcon,
+                onApplyWallpaper = viewModel::applyWallpaperOnly,
                 onDismiss = viewModel::closeIconPackStudio
             )
         }

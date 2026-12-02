@@ -23,6 +23,9 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,7 @@ import com.example.R
 import com.example.data.iconpack.IconPackCatalog
 import com.example.data.iconpack.SupportedExternalLauncher
 import com.example.domain.model.AppInfo
+import com.example.domain.model.WallpaperTarget
 import com.example.ui.engine.LiquidGlassIconProcessor
 import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.GlassSurfaceBase
@@ -78,15 +82,17 @@ import kotlinx.coroutines.withContext
 fun IconPackStudioSheet(
     sampleInstalledApps: List<AppInfo>,
     accentColor: Color,
+    wallpaperStatusMessage: String?,
     loadIcon: suspend (String) -> ImageBitmap?,
+    onApplyWallpaper: (WallpaperTarget) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
 
-    var cornerRatio by remember { mutableFloatStateOf(0.24f) }
-    var glossIntensity by remember { mutableFloatStateOf(0.85f) }
-    var metallicDepth by remember { mutableFloatStateOf(1.0f) }
+    var cornerRatio by remember { mutableFloatStateOf(0.28f) }
+    var glossIntensity by remember { mutableFloatStateOf(0.90f) }
+    var metallicDepth by remember { mutableFloatStateOf(0.35f) }
     var pureWhiteGlyph by remember { mutableStateOf(true) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -128,14 +134,64 @@ fun IconPackStudioSheet(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Liquid Glass Icon Pack",
+                        text = "Liquid Glass Icon Pack & Wallpaper",
                         style = MaterialTheme.typography.headlineMedium,
                         color = FrostedWhite
                     )
                     Text(
-                        text = "Vector 3D dark glass template + live dynamic app masking",
+                        text = "Only changes the crystal glass look — keeps placed app layout untouched",
                         style = MaterialTheme.typography.bodyMedium,
                         color = SilverMist
+                    )
+                }
+            }
+
+            // 0. Quick Apply Wallpaper Only (Preserves existing phone layout)
+            SectionLabel("Apply Anime Wallpaper Only (Layout Untouched)")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(GlassSurfaceBase)
+                    .border(0.8.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WallpaperTarget.entries.forEach { target ->
+                        Button(
+                            onClick = { onApplyWallpaper(target) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor.copy(alpha = 0.22f),
+                                contentColor = FrostedWhite
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Wallpaper,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = target.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                if (wallpaperStatusMessage != null) {
+                    Text(
+                        text = wallpaperStatusMessage,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accentColor
                     )
                 }
             }

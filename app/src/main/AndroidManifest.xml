@@ -1,19 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Normal install-time permissions for live Open-Meteo weather widget & network telemetry -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 100% Offline: Zero internet or network permissions declared -->
+    <!-- Normal install-time permission to apply wallpaper directly without changing app layout -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Play-compliant package visibility: query launchable apps and third-party launchers -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" />
         </intent>
         <package android:name="com.teslacoilsw.launcher" />
         <package android:name="app.lawnchair" />
@@ -54,7 +50,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Standard Android Icon Pack Discovery Intent Filters (Nova, Lawnchair, Smart, Apex, ADW, Action, Go) -->
+            <!-- Standard Android Icon Pack Discovery Intent Filters -->
             <intent-filter>
                 <action android:name="org.adw.ActivityStarter.THEMES" />
                 <category android:name="android.intent.category.DEFAULT" />
